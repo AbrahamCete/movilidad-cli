@@ -259,3 +259,18 @@ func TestEOFDrainCoversToolTimeout(t *testing.T) {
 		t.Fatalf("EOF drain %v does not cover the tool timeout %v", opts.eofDrainTimeout, opts.toolTimeout)
 	}
 }
+
+func TestHugeNumbersAreUpstreamToolErrors(t *testing.T) {
+	m := newMock(t)
+	for _, cell := range []string{"1e306", "1e308"} {
+		m.Bodies[mitmatest.OvernightPath] = mitmatest.Gzip("fecha|zona_residencia|zona_pernoctacion|personas\n" + strings.Repeat("20251208|28079|28079|"+cell+"\n", 3))
+		resps, err := runMCP(t, m, defaultServeOptions(), append(handshakeLines(), callLine(7, "movilidad_overnight_stays", `{"date":"2025-12-08"}`))...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.Marshal(resps)
+		if out := string(raw); !strings.Contains(out, "upstream_error") || !strings.Contains(out, `"isError":true`) || strings.Contains(out, "-32603") {
+			t.Errorf("%s: responses = %s", cell, out)
+		}
+	}
+}

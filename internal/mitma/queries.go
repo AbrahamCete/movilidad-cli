@@ -58,7 +58,14 @@ func (c *Client) Monthly(ctx context.Context, q MonthlyQuery) (*MonthlyResult, e
 			return nil
 		}
 		latest = max(latest, month)
-		trips, tripKm := quality.number(f[4]), quality.number(f[5])
+		trips, err := quality.number(f[4])
+		if err != nil {
+			return err
+		}
+		tripKm, err := quality.number(f[5])
+		if err != nil {
+			return err
+		}
 		if pg.match() {
 			pg.rows = append(pg.rows, MonthlyRow{month, string(f[2]), optionalText(f[3]), trips, tripKm})
 		}
@@ -147,11 +154,14 @@ func (c *Client) Zones(ctx context.Context, q ZonesQuery) (*ZonesResult, error) 
 		Warnings: []Warning{warnZoneIDs},
 		Source:   c.source("MITMA zoning and INE relation", cachedMap && cachedNames, relation, zoneMapPath, zoneNamesPath),
 	}
+	if slices.ContainsFunc(pg.rows, func(z Zone) bool { return z.Nombre != nil && isCorruptedName(*z.Nombre) }) {
+		res.Warnings = append(res.Warnings, warnCorruptedNames)
+	}
 	if unmapped > 0 {
 		res.Warnings = append(res.Warnings, Warning{"zones_without_ine_code", itoa(unmapped) + " matching zones have \"NA\" instead of INE codes upstream; their municipios_ine list is empty."})
 	}
 	if pg.matched == 0 {
-		res.Warnings = append(res.Warnings, Warning{"no_matching_rows", "No zone matches. Small municipalities are named only by their group, so search for them by 5-digit INE code."})
+		res.Warnings = append(res.Warnings, Warning{"no_matching_rows", "No zone matches this name or code. Check the spelling or try a shorter part of the name. Grouped zones carry the name of only one of their municipalities, so search for the others by 5-digit INE code."})
 	}
 	return res, nil
 }
@@ -206,13 +216,13 @@ func zoneMatcher(query string) func(*Zone) bool {
 		}
 	}
 	return func(z *Zone) bool {
-		return (z.Nombre != nil && strings.Contains(foldText(*z.Nombre), text)) ||
+		return (z.Nombre != nil && slices.ContainsFunc(searchNames(*z.Nombre), func(s string) bool { return strings.Contains(s, text) })) ||
 			(z.GauMitma != nil && strings.Contains(foldText(*z.GauMitma), text))
 	}
 }
 
 // streamDaily scans one daily file and checks that every row belongs to the date.
-func (c *Client) streamDaily(ctx context.Context, prefix, suffix, dataset, date, header string, row func(f [][]byte)) (Source, error) {
+func (c *Client) streamDaily(ctx context.Context, prefix, suffix, dataset, date, header string, row func(f [][]byte) error) (Source, error) {
 	compact := strings.ReplaceAll(date, "-", "")
 	path := "/" + prefix + date[:7] + "/" + compact + suffix
 	label := "the " + dataset + " file for " + date
@@ -221,8 +231,7 @@ func (c *Client) streamDaily(ctx context.Context, prefix, suffix, dataset, date,
 			if string(f[0]) != compact {
 				return formatErrorf("a row belongs to another date")
 			}
-			row(f)
-			return nil
+			return row(f)
 		})
 	})
 	if nf, ok := err.(*NotFoundError); ok {
@@ -267,16 +276,20 @@ func (c *Client) Overnight(ctx context.Context, q OvernightQuery) (*OvernightRes
 		people  sum
 		pg      = pager[OvernightRow]{limit: q.Limit, offset: q.Offset, rows: []OvernightRow{}}
 	)
-	src, err := c.streamDaily(ctx, overnightPrefix, overnightSuffix, DatasetOvernight, q.Date, overnightHeader, func(f [][]byte) {
+	src, err := c.streamDaily(ctx, overnightPrefix, overnightSuffix, DatasetOvernight, q.Date, overnightHeader, func(f [][]byte) error {
 		if (q.Zone != "" && string(f[2]) != q.Zone) || !matchesResidence(f[1], q.Residence) {
-			return
+			return nil
 		}
-		n := quality.number(f[3])
+		n, err := quality.number(f[3])
+		if err != nil {
+			return err
+		}
 		people.add(n)
 		if pg.match() {
 			home, stay := optionalText(f[1]), optionalText(f[2])
 			pg.rows = append(pg.rows, OvernightRow{home, zoneLevel(home), stay, zoneLevel(stay), n})
 		}
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -300,17 +313,21 @@ func (c *Client) People(ctx context.Context, q PeopleQuery) (*PeopleResult, erro
 		people  sum
 		pg      = pager[PeopleRow]{limit: q.Limit, offset: q.Offset, rows: []PeopleRow{}}
 	)
-	src, err := c.streamDaily(ctx, peoplePrefix, peopleSuffix, DatasetPeople, q.Date, peopleHeader, func(f [][]byte) {
+	src, err := c.streamDaily(ctx, peoplePrefix, peopleSuffix, DatasetPeople, q.Date, peopleHeader, func(f [][]byte) error {
 		for i, want := range [...]string{q.Zone, q.Age, q.Sex, q.Trips} {
 			if want != "" && string(f[i+1]) != want {
-				return
+				return nil
 			}
 		}
-		n := quality.number(f[5])
+		n, err := quality.number(f[5])
+		if err != nil {
+			return err
+		}
 		people.add(n)
 		if pg.match() {
 			pg.rows = append(pg.rows, PeopleRow{optionalText(f[1]), optionalText(f[2]), optionalText(f[3]), optionalText(f[4]), n})
 		}
+		return nil
 	})
 	if err != nil {
 		return nil, err

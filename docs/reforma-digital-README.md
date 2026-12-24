@@ -8,7 +8,11 @@ lectura para consultar los datos abiertos de movilidad del Ministerio de Transpo
 
 ## Condiciones de reutilización
 
-- Fuente obligatoria: «Datos abiertos MITMA», con enlace a la licencia.
+- Fuente obligatoria, con enlace a la página oficial del MITMA o a la de descarga
+  (apartado 2.2): «Datos abiertos MITMA» para los datos en bruto y «Basado en datos
+  abiertos MITMA» para los datos tratados o derivados, como `personas_sum`.
+- No se debe sugerir que el MITMA respalda el producto o el uso de los datos (apartado
+  2.4). Este proyecto es independiente y no cuenta con ese respaldo.
 - Licencia: <https://movilidad-opendata.mitma.es/LICENCIA%20de%20datos%20abiertos%20del%20MITMA%2020201203.pdf>
 - Se permite el uso comercial y no comercial. Los datos en bruto se comparten con la
   misma licencia, y los datos que se muestren deben mantenerse actualizados.
@@ -40,9 +44,9 @@ Las respuestas incluyen avisos estructurados en estos casos:
 
 ## Límites
 
-Los ficheros diarios de viajes ocupan unos 79 MB comprimidos cada uno y quedan
-excluidos de la CLI y del servidor MCP. Los demás ficheros diarios se leen en flujo,
-con límites de tamaño y sin escribir en disco.
+Los ficheros diarios de viajes ocupan entre 70 y 180 MB comprimidos cada uno y
+quedan excluidos de la CLI y del servidor MCP. Los demás ficheros diarios se leen en
+flujo, con límites de tamaño y sin escribir en disco.
 
 La variable `MOVILIDAD_BASE_URL` solo admite direcciones de bucle local para pruebas.
 

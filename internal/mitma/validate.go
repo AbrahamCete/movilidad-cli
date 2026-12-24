@@ -184,11 +184,11 @@ var latinFold = strings.NewReplacer(
 	"í", "i", "ì", "i", "î", "i", "ï", "i",
 	"ó", "o", "ò", "o", "ô", "o", "ö", "o", "õ", "o",
 	"ú", "u", "ù", "u", "û", "u", "ü", "u",
-	"ñ", "n", "ç", "c", "·", "",
+	"ñ", "n", "ç", "c", "·", "", "’", "'",
 )
 
-// foldText lowercases, removes Latin diacritics (precomposed or combining), and
-// collapses whitespace so that "Málaga" and "MALAGA" compare equal.
+// foldText lowercases, removes Latin diacritics (precomposed or combining), straightens
+// apostrophes, and collapses whitespace so that "Málaga" and "MALAGA" compare equal.
 func foldText(s string) string {
 	s = strings.Map(func(r rune) rune {
 		if unicode.Is(unicode.Mn, r) {

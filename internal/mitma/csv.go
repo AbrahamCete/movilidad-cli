@@ -92,25 +92,31 @@ func optionalText(cell []byte) *string {
 	return &s
 }
 
+// maxCellValue is far above any real count or distance. It keeps every total finite.
+const maxCellValue = 1e15
+
 var numberRe = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]{1,3})?$`)
 
 // cellQuality counts cells that could not be reported as numbers.
 type cellQuality struct{ missing, unreadable int }
 
 // number parses a non-negative decimal cell. Missing and unreadable cells are nil and
-// counted, never replaced by zero.
-func (q *cellQuality) number(cell []byte) *float64 {
+// counted, never replaced by zero. A number too large to be real means a corrupt file.
+func (q *cellQuality) number(cell []byte) (*float64, error) {
 	if isMissing(cell) {
 		q.missing++
-		return nil
+		return nil, nil
 	}
 	if numberRe.Match(cell) {
-		if v, err := strconv.ParseFloat(string(cell), 64); err == nil && !math.IsInf(v, 0) {
-			return &v
+		// An overflow is reported as +Inf, which the limit also rejects.
+		v, _ := strconv.ParseFloat(string(cell), 64)
+		if v > maxCellValue {
+			return nil, formatErrorf("a numeric cell is implausibly large")
 		}
+		return &v, nil
 	}
 	q.unreadable++
-	return nil
+	return nil, nil
 }
 
 func (q cellQuality) warnings() []Warning {

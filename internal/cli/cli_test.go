@@ -292,3 +292,14 @@ func TestBlockedWritersRespectContext(t *testing.T) {
 		t.Fatal("blocked output ignores cancellation")
 	}
 }
+
+func TestHugeNumbersAreUpstreamErrors(t *testing.T) {
+	h := newHarness(t)
+	for _, cell := range []string{"1e306", "1e308"} {
+		h.srv.Bodies[mitmatest.OvernightPath] = mitmatest.Gzip("fecha|zona_residencia|zona_pernoctacion|personas\n" + strings.Repeat("20251208|28079|28079|"+cell+"\n", 3))
+		code := h.run("overnight", "--date", "2025-12-08")
+		if errOut := h.stderr.String(); code != ExitUpstream || h.stdout.Len() != 0 || !strings.Contains(errOut, "upstream_error") || strings.Contains(errOut, "unsupported value") {
+			t.Errorf("%s: exit=%d stdout=%q stderr=%q", cell, code, h.stdout.String(), errOut)
+		}
+	}
+}

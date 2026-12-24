@@ -67,8 +67,12 @@ Every response has a `warnings` array with the caveats that apply to it:
 - **Zones are not INE municipalities.** `01009_AM` groups several small municipalities.
   Overnight files give the residence of large cities by district (`2807911`) but the stay
   by municipality (`28079`). `--residence 28079` therefore also matches its districts.
+- **Zone names stay as published.** MITMA writes `Prat de Llobregat, El`; `zones --query`
+  also finds it as `El Prat de Llobregat`. A few names are corrupted upstream (`CalviÍ` for
+  Calvià): both spellings find them, and a warning marks them.
 - **Missing values.** `NA`, blank, and unreadable cells are `null`, never `0`. For
-  example, some monthly rows contain the text `True` instead of trip-kilometres.
+  example, some monthly rows contain the text `True` instead of trip-kilometres. A number
+  above `1e15` means a corrupt file, and the query fails.
 
 `total_matched` and `personas_sum` cover all matching rows, not only the current page.
 Column names and category values keep their original Spanish spelling. In `people`, `2+`
@@ -76,9 +80,9 @@ means more than two trips; `2` is a separate group.
 
 ### Not included
 
-The daily origin-destination trip files (`viajes`) are about 79 MB each when compressed.
-They are left out of the CLI and the MCP server on purpose, so that every query stays
-small and fast.
+The daily origin-destination trip files (`viajes`) are roughly 70 to 180 MB each when
+compressed. They are left out of the CLI and the MCP server on purpose, so that every
+query stays small and fast.
 
 ## MCP server
 
@@ -128,8 +132,16 @@ MOVILIDAD_LIVE=1 go test -v -count=1 -run TestLive ./...   # queries MITMA
 
 The code is under the [MIT licence](LICENSE).
 
-The data is **Datos abiertos MITMA**, under the
+The data comes from MITMA, under the
 [MITMA open data licence](https://movilidad-opendata.mitma.es/LICENCIA%20de%20datos%20abiertos%20del%20MITMA%2020201203.pdf).
-It allows commercial and non-commercial use. You must cite the source with a link, share
-raw data under the same licence, and keep the data that you display up to date. See also
-the [notice in Spanish](docs/reforma-digital-README.md).
+It allows commercial and non-commercial use. You must share raw data under the same
+licence, keep the data that you display up to date, and cite the source with a link to
+<https://www.mitma.es> or to the page where you downloaded the data:
+
+- **"Datos abiertos MITMA"** for raw data (section 2.2).
+- **"Basado en datos abiertos MITMA"** for processed or derived data, such as
+  `personas_sum` or your own totals (section 2.2).
+
+Do not suggest that MITMA endorses you, your product, or your use of the data (section
+2.4). This project is independent and is not endorsed by MITMA. See also the
+[notice in Spanish](docs/reforma-digital-README.md).

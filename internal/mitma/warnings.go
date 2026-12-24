@@ -18,6 +18,8 @@ var (
 
 	warnMixedLevels = Warning{"mixed_zone_levels", "Residence and stay use different levels: large municipalities appear as 7-digit districts in zona_residencia (2807911) but as whole municipalities in zona_pernoctacion (28079). Do not join both columns directly."}
 
+	warnCorruptedNames = Warning{"corrupted_upstream_names", "Some returned names are corrupted in the MITMA file: a final \"Í\" stands for \"à\" (\"CalviÍ\" is Calvià). They are reported as published; a search finds them by either spelling."}
+
 	warnNoRows = Warning{"no_matching_rows", "The file exists but no row matches the filters. Check the MITMA zone ID with the zones command (MCP: movilidad_search_zones); an INE code can belong to a grouped _AM zone."}
 )
 

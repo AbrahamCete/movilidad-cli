@@ -86,6 +86,10 @@ func NewClient(opts ...ClientOption) *Client {
 	tr.DisableKeepAlives = true
 	tr.ForceAttemptHTTP2 = false
 	tr.TLSNextProto = map[string]func(string, *tls.Conn) http.RoundTripper{}
+	if tr.TLSClientConfig == nil {
+		tr.TLSClientConfig = &tls.Config{}
+	}
+	tr.TLSClientConfig.NextProtos = []string{"http/1.1"}
 	tr.DisableCompression = true
 	if c.Loopback() {
 		tr.Proxy = nil

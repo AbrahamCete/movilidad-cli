@@ -511,3 +511,31 @@ func TestCacheOwnerPanicReleasesWaiters(t *testing.T) {
 		t.Fatalf("key is still locked: %v", err)
 	}
 }
+
+func TestHTTP1ALPNWithHTTP2Server(t *testing.T) {
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.ProtoMajor != 1 {
+			t.Errorf("negotiated HTTP/%d, want HTTP/1.1", r.ProtoMajor)
+		}
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		_, _ = io.WriteString(w, mitmatest.Monthly)
+	}))
+	srv.EnableHTTP2 = true
+	srv.StartTLS()
+	defer srv.Close()
+
+	c := NewClient(WithBaseURL(srv.URL))
+	tr := c.httpClient.Transport.(*http.Transport)
+	if len(tr.TLSClientConfig.NextProtos) != 1 || tr.TLSClientConfig.NextProtos[0] != "http/1.1" {
+		t.Fatalf("NextProtos = %v, want [http/1.1]", tr.TLSClientConfig.NextProtos)
+	}
+	tr.TLSClientConfig.RootCAs = srv.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs
+
+	res, err := c.Monthly(context.Background(), MonthlyQuery{Limit: 10})
+	if err != nil {
+		t.Fatalf("Monthly against HTTP/2-capable TLS server failed: %v", err)
+	}
+	if len(res.Rows) == 0 {
+		t.Fatalf("expected non-empty rows")
+	}
+}
